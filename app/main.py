@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 
 # Import the API router
 from app.api.endpoints import feedback
-from app.services.agent import load_models  # Import a startup function
+# from app.services.agent import load_models  <- YOU DON'T NEED THIS IMPORT
 
 # Create the FastAPI app
 app = FastAPI(
@@ -15,10 +15,10 @@ app = FastAPI(
 )
 
 # --- Startup Event ---
-# This is a good place to load models, check API keys, etc.
-@app.on_event("startup")
-def on_startup():
-    load_models()  # This function in agent.py will load env vars
+# DELETE THIS ENTIRE BLOCK
+# @app.on_event("startup")
+# def on_startup():
+#     load_models()  
 
 # --- API Routers ---
 # Include the feedback API endpoints
