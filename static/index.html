@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>University Parent Feedback</title>
+    <!-- Load Tailwind CSS for easy styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* A simple loading spinner */
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: #09f;
+            animation: spin 1s ease infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans antialiased">
+
+    <div class="container mx-auto max-w-2xl p-4 sm:p-8">
+        
+        <header class="mb-8">
+            <h1 class="text-3xl font-bold text-gray-900">Parent Feedback Portal</h1>
+            <p class="text-gray-600 mt-2">
+                Submit your feedback, questions, or concerns. Our AI-powered system will analyze and route your message to the correct department.
+            </p>
+        </header>
+
+        <!-- Feedback Form -->
+        <form id="feedback-form" class="bg-white p-6 rounded-lg shadow-md">
+            <div class="mb-4">
+                <label for="feedback-text" class="block text-sm font-medium text-gray-700 mb-2">
+                    Your Feedback
+                </label>
+                <textarea id="feedback-text" name="feedback-text" rows="6"
+                    class="w-full p-3 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    placeholder="Example: 'I am concerned about the limited vegetarian options in the main dining hall...'"></textarea>
+                <p id="text-error" class="text-red-500 text-sm mt-1 hidden">
+                    Please enter at least 10 characters.
+                </p>
+            </div>
+            
+            <div class="text-right">
+                <button type="submit" id="submit-button"
+                    class="inline-flex items-center justify-center px-6 py-2 bg-blue-600 text-white font-medium rounded-md shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50">
+                    <span id="submit-text">Submit Feedback</span>
+                    <div id="loading-spinner" class="spinner hidden ml-2"></div>
+                </button>
+            </div>
+        </form>
+
+        <!-- Response Area -->
+        <div id="response-container" class="mt-8 bg-white p-6 rounded-lg shadow-md hidden">
+            <h2 class="text-xl font-semibold text-gray-900 mb-4">Feedback Analysis</h2>
+            
+            <!-- This is where the error or success message will go -->
+            <div id="response-message" class="text-sm"></div>
+            
+            <!-- This is where the structured data will be pre-formatted -->
+            <pre id="response-data" class="bg-gray-50 p-4 rounded-md overflow-x-auto text-sm mt-4"></pre>
+        </div>
+
+    </div>
+
+    <script>
+        const form = document.getElementById('feedback-form');
+        const textarea = document.getElementById('feedback-text');
+        const submitButton = document.getElementById('submit-button');
+        const submitText = document.getElementById('submit-text');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const textError = document.getElementById('text-error');
+        
+        const responseContainer = document.getElementById('response-container');
+        const responseMessage = document.getElementById('response-message');
+        const responseData = document.getElementById('response-data');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const feedbackText = textarea.value.trim();
+
+            // Simple validation
+            if (feedbackText.length < 10) {
+                textError.classList.remove('hidden');
+                textarea.classList.add('border-red-500');
+                return;
+            }
+            
+            textError.classList.add('hidden');
+            textarea.classList.remove('border-red-500');
+
+            // --- Set UI to loading state ---
+            setLoading(true);
+            responseContainer.classList.add('hidden');
+
+            try {
+                // --- Send data to FastAPI backend ---
+                const response = await fetch('/api/v1/feedback', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ text: feedbackText }),
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    // Handle HTTP errors (like 500)
+                    throw new Error(result.detail || 'An unknown server error occurred.');
+                }
+
+                // --- Display successful analysis ---
+                showResponse(
+                    'success',
+                    'Thank you! Your feedback has been received and analyzed.',
+                    result
+                );
+
+            } catch (error) {
+                // --- Display error message ---
+                console.error('Submission error:', error);
+                showResponse('error', `Error: ${error.message}`, null);
+            } finally {
+                // --- Reset UI from loading state ---
+                setLoading(false);
+            }
+        });
+
+        function setLoading(isLoading) {
+            if (isLoading) {
+                submitButton.disabled = true;
+                submitText.classList.add('hidden');
+                loadingSpinner.classList.remove('hidden');
+            } else {
+                submitButton.disabled = false;
+                submitText.classList.remove('hidden');
+                loadingSpinner.classList.add('hidden');
+            }
+        }
+
+        function showResponse(type, message, data) {
+            responseContainer.classList.remove('hidden');
+            
+            // Set message and color
+            responseMessage.textContent = message;
+            responseMessage.className = type === 'success' 
+                ? 'text-green-700 font-medium' 
+                : 'text-red-700 font-medium';
+            
+            // Display formatted JSON data
+            if (data) {
+                // Clean up the data for display
+                const displayData = { ...data };
+                delete displayData.original_text; // Don't show original text twice
+                delete displayData.status;
+
+                responseData.textContent = JSON.stringify(displayData, null, 2);
+                responseData.classList.remove('hidden');
+            } else {
+                responseData.classList.add('hidden');
+            }
+        }
+    </script>
+</body>
+</html>
